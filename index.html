@@ -59,6 +59,12 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 .big .n{font-family:var(--font-display);font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
 .big .k{font-size:12px;color:var(--muted)}
 .kmt{color:var(--arrow-kmt)} .dpp{color:var(--arrow-dpp)}
+.chip{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;border:1px solid var(--line)}
+.wins{display:flex;flex-direction:column;gap:3px;font-size:13px;font-variant-numeric:tabular-nums}
+.wins div{display:flex;justify-content:space-between;gap:10px}
+.wins b{font-family:var(--font-display);font-weight:600}
+.arrnote{font-size:12px;color:var(--muted);margin:0}
+.warn{font-size:12px;color:var(--fg);background:var(--bg);border-radius:6px;padding:6px 8px;margin:0}
 .legend{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted)}
 .lrow{display:flex;align-items:center;gap:3px}
 .lrow .nm{width:4.4em;flex:none}
@@ -84,28 +90,23 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 <div class="wrap">
   <header>
     <h1>台北市選舉里級地圖</h1>
-    <p class="sub">2002、2010、2026三屆市長選舉，以及2004到2020五屆總統選舉在台北市的結果：國民黨與民進黨候選人在456個里的勝負，以及和任何一屆相比往哪邊移動。</p>
+    <p class="sub">1994到2026年台北市9屆市長選舉、8屆總統選舉，每個里由誰勝出、贏多少，以及和任何一屆相比往哪邊移動。</p>
   </header>
 
   <div class="bar" role="toolbar" aria-label="地圖設定">
     <div class="grp yearSeg"><span class="grp-l">市長</span>
-      <div class="seg">
-        <button type="button" id="y2002" data-y="2002">2002</button>
-        <button type="button" id="y2010" data-y="2010">2010</button>
-        <button type="button" id="y2026" data-y="2026" aria-pressed="true">2026</button>
-      </div>
+      <div class="seg" id="segM"></div>
     </div>
     <div class="grp yearSeg"><span class="grp-l">總統</span>
-      <div class="seg">
-        <button type="button" id="y2004" data-y="2004">2004</button>
-        <button type="button" id="y2008" data-y="2008">2008</button>
-        <button type="button" id="y2012" data-y="2012">2012</button>
-        <button type="button" id="y2016" data-y="2016">2016</button>
-        <button type="button" id="y2020" data-y="2020">2020</button>
-      </div>
+      <div class="seg" id="segP"></div>
     </div>
     <div class="grp"><label class="grp-l" for="baseSel">變化箭頭</label>
       <select id="baseSel" class="sel"></select>
+      <select id="metricSel" class="sel" aria-label="箭頭指標">
+        <option value="margin">藍綠差距（國民黨−民進黨）</option>
+        <option value="k">國民黨得票率</option>
+        <option value="d">民進黨得票率</option>
+      </select>
     </div>
     <div class="grp">
       <label class="chk"><input type="checkbox" id="fillChk" checked>底色</label>
@@ -115,7 +116,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 
   <div class="stage">
     <div class="mapbox" id="mapbox">
-      <div class="mapcap" id="mapcap">2026 蔣萬安 vs 沈伯洋</div>
+      <div class="mapcap" id="mapcap">—</div>
       <div class="zoom">
         <button type="button" class="zbtn" id="zin" aria-label="放大">+</button>
         <button type="button" class="zbtn" id="zout" aria-label="縮小">−</button>
@@ -127,78 +128,102 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 
     <aside class="side">
       <section class="card" id="sumCard">
-        <h2 id="sumTitle">2026年 勝出里數</h2>
-        <div class="big">
-          <div><span class="n kmt" id="nK">—</span><span class="k" id="nKl">蔣萬安</span></div>
-          <div><span class="n dpp" id="nD">—</span><span class="k" id="nDl">沈伯洋</span></div>
-        </div>
+        <h2 id="sumTitle">勝出里數</h2>
+        <div class="wins" id="wins"></div>
         <p class="hint" id="cityLine">—</p>
       </section>
 
       <section class="card" id="arrCard" hidden>
         <h2 id="arrTitle">變化</h2>
-        <div class="big">
-          <div><span class="n dpp" id="aG">—</span><span class="k">里偏綠（箭頭向左）</span></div>
-          <div><span class="n kmt" id="aB">—</span><span class="k">里偏藍（箭頭向右）</span></div>
+        <p class="warn" id="arrWarn" hidden></p>
+        <div class="big" id="arrBig">
+          <div><span class="n" id="aL">—</span><span class="k" id="aLl">里箭頭向左</span></div>
+          <div><span class="n" id="aR">—</span><span class="k" id="aRl">里箭頭向右</span></div>
         </div>
         <p class="hint" id="arrNote"></p>
-        <h2>偏綠最多</h2>
-        <div class="list" id="topG"></div>
-        <h2>偏藍最多</h2>
-        <div class="list" id="topB"></div>
+        <h2 id="topLh">向左最多</h2>
+        <div class="list" id="topL"></div>
+        <h2 id="topRh">向右最多</h2>
+        <div class="list" id="topR"></div>
       </section>
 
       <section class="card legend-card">
-        <h2>圖例：差距（百分點）</h2>
+        <h2>圖例：勝者領先第二名（百分點）</h2>
         <div class="legend" id="legend"></div>
       </section>
 
       <section class="card det" id="detCard">
         <h2>里別明細</h2>
-        <div id="det"><p class="hint">點地圖上的里，看三屆票數與變化。</p></div>
+        <div id="det"><p class="hint">點地圖上的里，看各屆勝者與藍綠得票率。</p></div>
       </section>
     </aside>
   </div>
 
-  <p class="note">差距＝（國民黨候選人得票 − 民進黨候選人得票）÷ 有效票；第三位以後的候選人（如2012、2016、2020年的宋楚瑜）計入有效票，但不計入藍綠任一方。粗線為現行8個立委選區界線。灰色表示該屆沒有這個里的資料：內湖南湖、寶湖，南港重陽，文山政大、樟文、樟樹、興邦7個里在2010年才設立，2002、2004、2008年沒有資料；2004年中選會資料中內湖區東湖、石潭、湖興、湖元4個里的票數與里名明顯錯位（例如東湖里的票數約等於東湖加安泰），且缺安泰里，因此這5個里2004年不顯示。2008年以前的文山區樟新、樟腳、興豐、萬興與內湖區葫洲、湖興等里範圍較大（後來拆出新里），跨2010年比較時，這些里的箭頭代表的範圍不完全相同。資料：中選會選舉資料庫各屆村里別得票；2010、2026年市長選舉由各投開票所得票依里加總；每屆加總均與台北市總票數相符。里界為內政部村里界圖（經 taiwan-atlas 簡化）。</p>
+  <p class="note">顏色：國民黨藍、民進黨綠、新黨黃（1994趙少康、1998王建煊）、白色為柯文哲（2014、2018、2024）與黃珊珊（2022）、橘色為宋楚瑜（2000、2006）、紫色為1996年的林洋港、陳履安。底色由該里得票最多的候選人決定，深淺是他領先第二名多少百分點（以有效票為分母）。2014年民進黨未提名，所以那一屆不能算藍綠差距。灰色表示該屆沒有這個里的資料：1994到2000年台北市只有435個里，其中文昌、農場、青峰3里後來併入他里，另有24個現行里當時還不存在；內湖南湖、寶湖，南港重陽，文山政大、樟文、樟樹、興邦7里在2010年才設立；2004年中選會資料中內湖區東湖、石潭、湖興、湖元4里的票數與里名錯位、且缺安泰里，所以這5里2004年不顯示。2002年前後與2010年前後都有里界調整，跨這兩個時點比較時部分里的範圍不完全相同；1996、2000年少數里的總票數與前後屆差距較大，可能是投開票所歸里方式不同，得票率仍可參考。粗線為現行8個立委選區界線。資料：中選會選舉資料庫各屆村里別得票；2010、2026年市長選舉由各投開票所得票依里加總；每屆各候選人加總均與台北市總得票相符。里界為內政部村里界圖（經 taiwan-atlas 簡化）。</p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <script>
 (() => {
-  const YEARS = [2002, 2004, 2008, 2010, 2012, 2016, 2020, 2026];
-  const CAND = { 2002: ['馬英九', '李應元'], 2004: ['連戰', '陳水扁'], 2008: ['馬英九', '謝長廷'], 2010: ['郝龍斌', '蘇貞昌'], 2012: ['馬英九', '蔡英文'], 2016: ['朱立倫', '蔡英文'], 2020: ['韓國瑜', '蔡英文'], 2026: ['蔣萬安', '沈伯洋'] };
-  const KIND = { 2002: '市長', 2004: '總統', 2008: '總統', 2010: '市長', 2012: '總統', 2016: '總統', 2020: '總統', 2026: '市長' };
-  const elLabel = (y) => y + ' ' + KIND[y];
   const CLS = [5, 10, 20, 30, 40];
   const LAB = ['0–5', '5–10', '10–20', '20–30', '30–40', '40+'];
-  const BLUE = ['#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c', '#08306b'];
-  const GREEN = ['#c7e9c0', '#a1d99b', '#74c476', '#31a354', '#006d2c', '#00441b'];
-  const blue = d3.scaleThreshold().domain(CLS).range(BLUE);
-  const green = d3.scaleThreshold().domain(CLS).range(GREEN);
-  const fillFor = (m) => (m >= 0 ? blue(m) : green(-m));
+  const RAMP = {
+    k: { name: '國民黨', c: ['#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c', '#08306b'] },
+    d: { name: '民進黨', c: ['#c7e9c0', '#a1d99b', '#74c476', '#31a354', '#006d2c', '#00441b'] },
+    n: { name: '新黨', c: ['#fff5b8', '#ffe97a', '#fdd835', '#f2bf00', '#d49a00', '#a87400'] },
+    w: { name: '柯文哲／黃珊珊', c: ['#ffffff', '#f1f1ef', '#dcdcd8', '#c2c2bd', '#a3a39e', '#82827d'] },
+    p: { name: '宋楚瑜', c: ['#fdd8b5', '#fdbb84', '#fc9a52', '#f27a26', '#d35c0c', '#a54405'] },
+    o: { name: '林洋港／陳履安', c: ['#e1d7ef', '#c7b5e0', '#a98dcf', '#8a68bc', '#6c4aa3', '#4f3280'] }
+  };
   const fmtInt = d3.format(',');
-  const pts = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + d3.format('.2f')(Math.abs(v));
-  const pct = (v) => d3.format('.2f')(v) + '%';
+  const p2 = d3.format('.2f');
+  const pts = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + p2(Math.abs(v));
+  const pct = (v) => p2(v) + '%';
 
-  const state = { year: 2026, base: 0, fill: true, ld: true, sel: null };
-  let GEO, RES, feats, proj, path, svg, gMap, gLi, gLd, gSel, gArr, zoom, transform = d3.zoomIdentity, W = 0, H = 0;
+  let EL = [], BYID = {}, DATA = {}, GEO, feats;
+  const state = { id: 'M2026', base: '', metric: 'margin', fill: true, ld: true, sel: '大同建功' };
+  let proj, path, svg, gMap, gLi, gLd, gSel, gArr, zoom, transform = d3.zoomIdentity, W = 0, H = 0;
   const box = document.getElementById('mapbox');
   const tip = document.getElementById('tip');
-
-  const rec = (key, y) => { const r = RES[key] && RES[key][y]; if (!r) return null; return { kmt: r[0], dpp: r[1], valid: r[2], m: (r[0] - r[1]) / r[2] * 100 }; };
   const nameOf = (p) => p.town + p.vill;
+  const elLabel = (e) => e.year + ' ' + e.kind;
+
+  function rec(key, id) {
+    const r = DATA[key] && DATA[key][id]; if (!r) return null;
+    const e = BYID[id], valid = r[r.length - 1];
+    const vs = e.cands.map((c, i) => ({ name: c.name, party: c.party, v: r[i], s: r[i] / valid * 100 }));
+    const sorted = vs.slice().sort((a, b) => b.v - a.v);
+    const k = vs.find((c) => c.party === 'k'), d = vs.find((c) => c.party === 'd');
+    return { vs, valid, win: sorted[0], lead: sorted[0].s - (sorted[1] ? sorted[1].s : 0), ks: k ? k.s : null, ds: d ? d.s : null, kv: k ? k.v : null, dv: d ? d.v : null };
+  }
+  function fillOf(r) { const ramp = RAMP[r.win.party] || RAMP.o; return d3.scaleThreshold().domain(CLS).range(ramp.c)(r.lead); }
+  function metricVal(r) {
+    if (!r) return null;
+    if (state.metric === 'margin') return r.ks == null || r.ds == null ? null : r.ks - r.ds;
+    if (state.metric === 'k') return r.ks;
+    return r.ds;
+  }
+  // direction: -1 = left (toward green), +1 = right (toward blue)
+  function arrowDir(delta) { if (state.metric === 'd') return delta > 0 ? -1 : 1; return delta < 0 ? -1 : 1; }
+  function arrowColor(delta) {
+    if (state.metric === 'margin') return delta < 0 ? 'var(--arrow-dpp)' : 'var(--arrow-kmt)';
+    if (state.metric === 'k') return delta > 0 ? 'var(--arrow-kmt)' : 'var(--muted)';
+    return delta > 0 ? 'var(--arrow-dpp)' : 'var(--muted)';
+  }
+  const metricName = () => ({ margin: '藍綠差距', k: '國民黨得票率', d: '民進黨得票率' })[state.metric];
+  const dirWords = () => ({ margin: ['偏綠', '偏藍'], k: ['國民黨得票率下降', '國民黨得票率上升'], d: ['民進黨得票率上升', '民進黨得票率下降'] })[state.metric];
 
   function legend() {
-    const el = document.getElementById('legend');
-    el.replaceChildren();
-    const row = (nm, cols, cls) => {
+    const el = document.getElementById('legend'); el.replaceChildren();
+    const e = BYID[state.id];
+    const parties = [...new Set(e.cands.map((c) => c.party))];
+    const present = parties.filter((p) => Object.keys(DATA).some((k) => { const r = rec(k, state.id); return r && r.win.party === p; }));
+    (present.length ? present : parties).forEach((p) => {
       const r = document.createElement('div'); r.className = 'lrow';
-      const n = document.createElement('span'); n.className = 'nm ' + cls; n.textContent = nm; r.appendChild(n);
-      cols.forEach((c) => { const i = document.createElement('i'); i.style.background = c; r.appendChild(i); });
-      return r;
-    };
-    el.append(row('國民黨贏', BLUE, 'kmt'), row('民進黨贏', GREEN, 'dpp'));
+      const n = document.createElement('span'); n.className = 'nm'; n.textContent = (e.cands.find((c) => c.party === p) || {}).name || RAMP[p].name; r.appendChild(n);
+      RAMP[p].c.forEach((c) => { const i = document.createElement('i'); i.style.background = c; i.style.outline = p === 'w' ? '1px solid var(--line)' : ''; r.appendChild(i); });
+      el.appendChild(r);
+    });
     const t = document.createElement('div'); t.className = 'lticks';
     LAB.forEach((l) => { const s = document.createElement('span'); s.textContent = l; t.appendChild(s); });
     el.appendChild(t);
@@ -206,7 +231,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 
   function size() {
     W = box.clientWidth;
-    H = Math.round(Math.min(Math.max(W * 1.05, 420), window.innerHeight * 0.86 > 520 ? window.innerHeight * 0.86 : 520));
+    H = Math.round(Math.min(Math.max(W * 1.05, 420), Math.max(window.innerHeight * 0.86, 520)));
     if (W < 500) H = Math.round(W * 1.15);
   }
 
@@ -214,69 +239,64 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
     size();
     if (svg) svg.remove();
     svg = d3.select(box).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
-      .attr('role', 'img').attr('aria-label', '臺北市各里市長選舉藍綠地圖');
+      .attr('role', 'img').attr('aria-label', '臺北市各里選舉結果地圖');
     const fc = { type: 'FeatureCollection', features: feats };
     proj = d3.geoMercator().fitExtent([[16, 40], [W - 16, H - 34]], fc);
     path = d3.geoPath(proj);
     feats.forEach((f) => { f.properties.px = proj([f.properties.cx, f.properties.cy]); });
-    gMap = svg.append('g');
-    gLi = gMap.append('g');
+    gMap = svg.append('g'); gLi = gMap.append('g');
     gLd = gMap.append('g').style('pointer-events', 'none');
     gSel = gMap.append('g').style('pointer-events', 'none');
     gArr = svg.append('g').style('pointer-events', 'none');
-    gLi.selectAll('path').data(feats).join('path').attr('d', path)
-      .attr('vector-effect', 'non-scaling-stroke')
-      .style('stroke', 'var(--li-stroke)').style('stroke-width', 0.6)
+    gLi.selectAll('path').data(feats).join('path').attr('d', path).attr('vector-effect', 'non-scaling-stroke')
+      .style('stroke-width', 0.6)
       .on('pointerenter pointermove', (ev, f) => showTip(ev, f))
       .on('pointerleave', () => { tip.hidden = true; })
       .on('click', (ev, f) => { state.sel = f.properties.key; detail(); drawSel(); });
     gLd.selectAll('path').data(GEO.districts).join('path').attr('d', path).attr('vector-effect', 'non-scaling-stroke')
       .style('fill', 'none').style('stroke', 'var(--ink)').style('stroke-width', 1.4).style('stroke-opacity', 0.7);
-    zoom = d3.zoom().scaleExtent([1, 10]).translateExtent([[0, 0], [W, H]]).on('zoom', (ev) => {
-      transform = ev.transform; gMap.attr('transform', transform); drawArrows();
-    });
+    zoom = d3.zoom().scaleExtent([1, 10]).translateExtent([[0, 0], [W, H]]).on('zoom', (ev) => { transform = ev.transform; gMap.attr('transform', transform); drawArrows(); });
     svg.call(zoom).on('dblclick.zoom', null);
-    if (transform.k !== 1) svg.call(zoom.transform, transform);
     render();
   }
 
   function render() {
-    const y = state.year;
+    const id = state.id, e = BYID[id];
     gLi.selectAll('path')
-      .style('fill', (f) => {
-        if (!state.fill) return rec(f.properties.key, y) ? 'var(--panel)' : 'var(--nodata)';
-        const r = rec(f.properties.key, y); return r ? fillFor(r.m) : 'var(--nodata)';
-      })
+      .style('fill', (f) => { const r = rec(f.properties.key, id); if (!r) return 'var(--nodata)'; return state.fill ? fillOf(r) : 'var(--panel)'; })
       .style('fill-opacity', state.fill && state.base ? 0.72 : 1)
       .style('stroke', state.fill ? 'var(--li-stroke)' : 'var(--line)');
     gLd.attr('display', state.ld ? null : 'none');
-    document.getElementById('mapcap').textContent = elLabel(y) + '　' + CAND[y][0] + ' vs ' + CAND[y][1] + (state.base ? '　箭頭：相對' + elLabel(state.base) : '');
-    drawArrows(); drawSel(); summary(); detail();
+    document.getElementById('mapcap').textContent = elLabel(e) + '　' + e.cands.map((c) => c.name).join(' vs ') + (state.base ? '　箭頭：相對' + elLabel(BYID[state.base]) : '');
+    legend(); drawArrows(); drawSel(); summary(); detail();
   }
 
   function arrowK() { return Math.max(0.55, (W * 0.075) / 40); }
+  function changes() {
+    if (!state.base) return [];
+    const out = [];
+    feats.forEach((f) => {
+      const a = metricVal(rec(f.properties.key, state.base)), b = metricVal(rec(f.properties.key, state.id));
+      if (a == null || b == null) return;
+      out.push({ f, d: b - a });
+    });
+    return out;
+  }
   function drawArrows() {
     const sc = document.getElementById('scale');
-    if (!state.base) { gArr.selectAll('*').remove(); sc.hidden = true; return; }
+    const ch = changes();
+    if (!state.base || !ch.length) { gArr.selectAll('*').remove(); sc.hidden = true; return; }
     const k = arrowK();
-    const items = [];
-    feats.forEach((f) => {
-      const a = rec(f.properties.key, state.base), b = rec(f.properties.key, state.year);
-      if (!a || !b) return;
-      const [x, y] = transform.apply(f.properties.px);
-      items.push({ x, y, d: b.m - a.m });
-    });
+    const items = ch.map((c) => { const [x, y] = transform.apply(c.f.properties.px); return { x, y, d: c.d }; });
     const ap = (it) => {
-      const len = Math.max(1.5, Math.abs(it.d) * k), s = it.d < 0 ? -1 : 1, x2 = it.x + s * len, hs = Math.min(4.5, 1.6 + len * 0.22);
+      const len = Math.max(1.5, Math.abs(it.d) * k), s = arrowDir(it.d), x2 = it.x + s * len, hs = Math.min(4.5, 1.6 + len * 0.22);
       return `M${it.x},${it.y}H${x2}M${x2},${it.y}l${-s * hs},${-hs * 0.7}M${x2},${it.y}l${-s * hs},${hs * 0.7}`;
     };
     gArr.selectAll('path.h').data(state.fill ? items : []).join('path').attr('class', 'h').attr('d', ap)
       .style('fill', 'none').style('stroke', 'var(--halo)').style('stroke-width', 3.2).style('stroke-linecap', 'round');
     gArr.selectAll('path.a').data(items).join('path').attr('class', 'a').attr('d', ap)
-      .style('fill', 'none').style('stroke', (it) => (it.d < 0 ? 'var(--arrow-dpp)' : 'var(--arrow-kmt)'))
-      .style('stroke-width', 1.5).style('stroke-linecap', 'round').style('stroke-linejoin', 'round');
-    sc.hidden = false;
-    sc.replaceChildren();
+      .style('fill', 'none').style('stroke', (it) => arrowColor(it.d)).style('stroke-width', 1.5).style('stroke-linecap', 'round').style('stroke-linejoin', 'round');
+    sc.hidden = false; sc.replaceChildren();
     const s = d3.select(sc).append('svg').attr('width', 20 * k + 8).attr('height', 10).style('display', 'block').style('touch-action', 'auto').style('cursor', 'default');
     s.append('path').attr('d', `M1,5H${20 * k + 1}M${20 * k + 1},5l-4,-3M${20 * k + 1},5l-4,3`).style('fill', 'none').style('stroke', 'var(--fg)').style('stroke-width', 1.4);
     const t = document.createElement('span'); t.textContent = '= 20 百分點'; sc.appendChild(t);
@@ -289,16 +309,16 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   }
 
   function showTip(ev, f) {
-    const p = f.properties, y = state.year, r = rec(p.key, y);
-    const lines = [[nameOf(p) + '（第' + p.ld + '區）', true]];
+    const p = f.properties, e = BYID[state.id], r = rec(p.key, state.id);
+    const lines = [[nameOf(p) + '（立委第' + p.ld + '區）', true]];
     if (r) {
-      lines.push([CAND[y][0] + ' ' + fmtInt(r.kmt) + '　' + CAND[y][1] + ' ' + fmtInt(r.dpp)]);
-      lines.push(['差距 ' + pts(r.m) + ' 百分點（' + (r.m >= 0 ? '藍贏' : '綠贏') + '）']);
-    } else lines.push([y + '年無此里資料']);
+      r.vs.slice().sort((a, b) => b.v - a.v).forEach((c) => lines.push([c.name + ' ' + fmtInt(c.v) + '（' + pct(c.s) + '）']));
+      lines.push([r.win.name + ' 領先 ' + p2(r.lead) + ' 百分點']);
+    } else lines.push([e.year + '年無此里資料']);
     if (state.base) {
-      const a = rec(p.key, state.base);
-      if (a && r) { const d = r.m - a.m; lines.push(['相對' + elLabel(state.base) + '：' + pts(d) + ' 百分點，' + (d < 0 ? '偏綠' : d > 0 ? '偏藍' : '不變')]); }
-      else lines.push([state.base + '年無此里資料，無法比較']);
+      const a = metricVal(rec(p.key, state.base)), b = metricVal(r);
+      if (a != null && b != null) { const d = b - a; lines.push(['相對' + elLabel(BYID[state.base]) + '：' + metricName() + ' ' + pts(d) + ' 百分點']); }
+      else lines.push(['無法比較' + metricName()]);
     }
     tip.replaceChildren(...lines.map(([t, b]) => { const d = document.createElement('div'); if (b) { const s = document.createElement('b'); s.textContent = t; d.appendChild(s); } else d.textContent = t; return d; }));
     tip.hidden = false;
@@ -310,36 +330,56 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   }
 
   function summary() {
-    const y = state.year;
-    let k = 0, d = 0, sk = 0, sd = 0, sv = 0;
-    Object.keys(RES).forEach((key) => { const r = rec(key, y); if (!r) return; if (r.kmt > r.dpp) k++; else if (r.dpp > r.kmt) d++; sk += r.kmt; sd += r.dpp; sv += r.valid; });
-    document.getElementById('sumTitle').textContent = elLabel(y) + '選舉 勝出里數';
-    document.getElementById('nK').textContent = k; document.getElementById('nKl').textContent = CAND[y][0] + '（國民黨）';
-    document.getElementById('nD').textContent = d; document.getElementById('nDl').textContent = CAND[y][1] + '（民進黨）';
-    document.getElementById('cityLine').textContent = '全市：' + CAND[y][0] + ' ' + pct(sk / sv * 100) + '，' + CAND[y][1] + ' ' + pct(sd / sv * 100) + '，差距 ' + pts((sk - sd) / sv * 100) + ' 百分點。';
+    const e = BYID[state.id];
+    const wins = {}, tot = {}; let valid = 0, n = 0;
+    Object.keys(DATA).forEach((key) => { const r = rec(key, state.id); if (!r) return; n++; wins[r.win.name] = (wins[r.win.name] || 0) + 1; r.vs.forEach((c) => { tot[c.name] = (tot[c.name] || 0) + c.v; }); valid += r.valid; });
+    document.getElementById('sumTitle').textContent = elLabel(e) + '選舉　' + n + ' 個里';
+    const el = document.getElementById('wins'); el.replaceChildren();
+    e.cands.slice().sort((a, b) => (tot[b.name] || 0) - (tot[a.name] || 0)).forEach((c) => {
+      const row = document.createElement('div');
+      const l = document.createElement('span'); const chip = document.createElement('i'); chip.className = 'chip'; chip.style.background = RAMP[c.party].c[3]; l.append(chip, document.createTextNode(c.name + '　' + pct((tot[c.name] || 0) / valid * 100)));
+      const r = document.createElement('b'); r.textContent = (wins[c.name] || 0) + ' 里';
+      row.append(l, r); el.appendChild(row);
+    });
+    document.getElementById('cityLine').textContent = '得票率為有資料各里加總，分母是有效票。';
+
     const ac = document.getElementById('arrCard');
     if (!state.base) { ac.hidden = true; return; }
     ac.hidden = false;
-    const ch = [];
-    feats.forEach((f) => { const a = rec(f.properties.key, state.base), b = rec(f.properties.key, y); if (a && b) ch.push({ f, d: b.m - a.m }); });
-    const g = ch.filter((c) => c.d < 0), b = ch.filter((c) => c.d > 0);
-    document.getElementById('arrTitle').textContent = elLabel(state.base) + ' → ' + elLabel(y) + ' 變化';
-    document.getElementById('aG').textContent = g.length; document.getElementById('aB').textContent = b.length;
-    const med = d3.median(ch, (c) => c.d);
-    document.getElementById('arrNote').textContent = '可比較的 ' + ch.length + ' 個里，中位數移動 ' + pts(med) + ' 百分點。';
+    const b = BYID[state.base];
+    document.getElementById('arrTitle').textContent = elLabel(b) + ' → ' + elLabel(e) + '　' + metricName();
+    const ch = changes();
+    const warn = document.getElementById('arrWarn');
+    const big = document.getElementById('arrBig');
+    if (!ch.length) {
+      warn.hidden = false; big.hidden = true;
+      warn.textContent = state.metric === 'margin' ? '這兩屆至少有一屆沒有國民黨或民進黨候選人（2014年民進黨未提名），無法計算藍綠差距。可以改看國民黨或民進黨得票率。' : '這兩屆至少有一屆沒有該黨候選人，無法比較。';
+      ['topL', 'topR'].forEach((id) => document.getElementById(id).replaceChildren());
+      document.getElementById('arrNote').textContent = '';
+      return;
+    }
+    warn.hidden = true; big.hidden = false;
+    const [wl, wr] = dirWords();
+    const L = ch.filter((c) => arrowDir(c.d) < 0 && c.d !== 0), R = ch.filter((c) => arrowDir(c.d) > 0 && c.d !== 0);
+    document.getElementById('aL').textContent = L.length; document.getElementById('aLl').textContent = '里' + wl + '（向左）';
+    document.getElementById('aR').textContent = R.length; document.getElementById('aRl').textContent = '里' + wr + '（向右）';
+    document.getElementById('aL').style.color = state.metric === 'k' ? 'var(--muted)' : 'var(--arrow-dpp)';
+    document.getElementById('aR').style.color = state.metric === 'd' ? 'var(--muted)' : 'var(--arrow-kmt)';
+    document.getElementById('arrNote').textContent = '可比較的 ' + ch.length + ' 個里，中位數變化 ' + pts(d3.median(ch, (c) => c.d)) + ' 百分點。';
+    document.getElementById('topLh').textContent = wl + '最多'; document.getElementById('topRh').textContent = wr + '最多';
     const list = (id, arr) => {
-      const el = document.getElementById(id); el.replaceChildren();
-      if (!arr.length) { const p = document.createElement('span'); p.className = 'hint'; p.textContent = '無'; el.appendChild(p); return; }
+      const el2 = document.getElementById(id); el2.replaceChildren();
+      if (!arr.length) { const p = document.createElement('span'); p.className = 'hint'; p.textContent = '無'; el2.appendChild(p); return; }
       arr.forEach((c) => {
         const bt = document.createElement('button'); bt.type = 'button';
         const a = document.createElement('span'); a.textContent = nameOf(c.f.properties);
-        const v = document.createElement('span'); v.className = c.d < 0 ? 'dpp' : 'kmt'; v.textContent = pts(c.d);
+        const v = document.createElement('span'); v.style.color = arrowColor(c.d); v.textContent = pts(c.d);
         bt.append(a, v); bt.addEventListener('click', () => { state.sel = c.f.properties.key; detail(); drawSel(); focusOn(c.f); });
-        el.appendChild(bt);
+        el2.appendChild(bt);
       });
     };
-    list('topG', g.sort((p, q) => p.d - q.d).slice(0, 5));
-    list('topB', b.sort((p, q) => q.d - p.d).slice(0, 5));
+    list('topL', L.sort((p, q) => Math.abs(q.d) - Math.abs(p.d)).slice(0, 5));
+    list('topR', R.sort((p, q) => Math.abs(q.d) - Math.abs(p.d)).slice(0, 5));
   }
 
   function focusOn(f) {
@@ -350,7 +390,6 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 
   function detail() {
     const el = document.getElementById('det');
-    if (!state.sel) return;
     const f = feats.find((x) => x.properties.key === state.sel); if (!f) return;
     const p = f.properties;
     el.replaceChildren();
@@ -358,48 +397,65 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
     const s = document.createElement('div'); s.className = 'hint'; s.textContent = '立委第' + p.ld + '選區';
     const tb = document.createElement('table');
     const hr = document.createElement('tr');
-    ['選舉', '國民黨', '民進黨', '差距'].forEach((t) => { const th = document.createElement('th'); th.textContent = t; hr.appendChild(th); });
+    ['選舉', '勝者', '領先', '藍', '綠'].forEach((t) => { const th = document.createElement('th'); th.textContent = t; hr.appendChild(th); });
     tb.appendChild(hr);
-    let prev = null;
-    YEARS.forEach((y) => {
-      const r = rec(p.key, y);
+    EL.forEach((e) => {
+      const r = rec(p.key, e.id);
       const tr = document.createElement('tr');
-      const c = (t, cls) => { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); };
-      c(elLabel(y));
-      if (r) { c(fmtInt(r.kmt)); c(fmtInt(r.dpp)); c(pts(r.m), r.m >= 0 ? 'kmt' : 'dpp'); } else { c('—'); c('—'); c('無資料'); }
-      if (y === state.year) tr.style.fontWeight = '700';
+      const c = (t, color) => { const td = document.createElement('td'); td.textContent = t; if (color) td.style.color = color; tr.appendChild(td); return td; };
+      c(elLabel(e));
+      if (r) {
+        const td = c(''); const chip = document.createElement('i'); chip.className = 'chip'; chip.style.background = RAMP[r.win.party].c[3]; td.append(chip, document.createTextNode(r.win.name)); td.style.textAlign = 'left';
+        c(p2(r.lead)); c(r.ks == null ? '—' : p2(r.ks), 'var(--arrow-kmt)'); c(r.ds == null ? '—' : p2(r.ds), 'var(--arrow-dpp)');
+      } else { c('無資料'); c(''); c(''); c(''); }
+      if (e.id === state.id) tr.style.fontWeight = '700';
       tb.appendChild(tr);
     });
     const ch = document.createElement('div'); ch.className = 'hint';
-    const rb = state.base ? rec(p.key, state.base) : null, ry = rec(p.key, state.year);
-    ch.textContent = rb && ry ? elLabel(state.base) + ' → ' + elLabel(state.year) + '：' + pts(ry.m - rb.m) + ' 百分點' : '';
-    el.append(h, s, tb, ch);
+    if (state.base) {
+      const a = metricVal(rec(p.key, state.base)), b = metricVal(rec(p.key, state.id));
+      ch.textContent = a != null && b != null ? elLabel(BYID[state.base]) + ' → ' + elLabel(BYID[state.id]) + ' ' + metricName() + '：' + pts(b - a) + ' 百分點' : '';
+    }
+    const note = document.createElement('div'); note.className = 'hint'; note.textContent = '藍、綠欄為國民黨、民進黨候選人得票率（%）。';
+    el.append(h, s, tb, ch, note);
   }
 
   const baseSel = document.getElementById('baseSel');
-  function syncBase() {
-    document.querySelectorAll('.yearSeg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.y === state.year)));
-    if (state.base && state.base >= state.year) state.base = 0;
-    baseSel.replaceChildren(new Option('不顯示', '0'), ...YEARS.filter((y) => y < state.year).reverse().map((y) => new Option('相對 ' + elLabel(y) + '（' + CAND[y][0] + ' vs ' + CAND[y][1] + '）', String(y))));
-    baseSel.value = String(state.base);
+  const metricSel = document.getElementById('metricSel');
+  function syncControls() {
+    document.querySelectorAll('.yearSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.id === state.id)));
+    const cur = BYID[state.id];
+    const earlier = EL.filter((e) => e.year < cur.year).reverse();
+    if (state.base && !earlier.some((e) => e.id === state.base)) state.base = '';
+    baseSel.replaceChildren(new Option('不顯示', ''), ...earlier.map((e) => new Option('相對 ' + elLabel(e) + '（' + e.cands.map((c) => c.name).join(' vs ') + '）', e.id)));
+    baseSel.value = state.base;
+    metricSel.value = state.metric;
+    metricSel.disabled = !state.base;
   }
-
-  document.querySelectorAll('.yearSeg').forEach((g) => g.addEventListener('click', (e) => {
-    const b = e.target.closest('button'); if (!b) return;
-    state.year = +b.dataset.y; syncBase(); if (feats) render();
-  }));
-  baseSel.addEventListener('change', () => { state.base = +baseSel.value; if (feats) render(); });
+  function makeButtons() {
+    [['segM', '市長'], ['segP', '總統']].forEach(([id, kind]) => {
+      const seg = document.getElementById(id); seg.replaceChildren();
+      EL.filter((e) => e.kind === kind).forEach((e) => {
+        const b = document.createElement('button'); b.type = 'button'; b.id = 'e' + e.id; b.dataset.id = e.id; b.textContent = String(e.year);
+        b.title = e.cands.map((c) => c.name).join(' vs ');
+        seg.appendChild(b);
+      });
+      seg.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; state.id = b.dataset.id; syncControls(); if (feats) render(); });
+    });
+  }
+  baseSel.addEventListener('change', () => { state.base = baseSel.value; syncControls(); if (feats) render(); });
+  metricSel.addEventListener('change', () => { state.metric = metricSel.value; if (feats) render(); });
   document.getElementById('fillChk').addEventListener('change', (e) => { state.fill = e.target.checked; if (feats) render(); });
   document.getElementById('ldChk').addEventListener('change', (e) => { state.ld = e.target.checked; if (feats) render(); });
   document.getElementById('zin').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.scaleBy, 1.6));
   document.getElementById('zout').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.6));
   document.getElementById('zreset').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.transform, d3.zoomIdentity));
 
-  syncBase(); legend();
   Promise.all([fetch('geo.json').then((r) => r.json()), fetch('results.json').then((r) => r.json())])
-    .then(([g, r]) => {
-      GEO = g; RES = r; feats = g.features;
-      state.sel = '大同建功';
+    .then(([g, res]) => {
+      GEO = g; feats = g.features; EL = res.elections; DATA = res.data;
+      EL.forEach((e) => { BYID[e.id] = e; });
+      makeButtons(); syncControls();
       build();
       let lastW = box.clientWidth;
       new ResizeObserver(() => { if (Math.abs(box.clientWidth - lastW) > 4) { lastW = box.clientWidth; transform = d3.zoomIdentity; build(); } }).observe(box);
