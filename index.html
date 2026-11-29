@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light dark}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>台北市選舉里級地圖</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap">
+<style>
+/* Layout: control bar on top, map as the main stage with a narrow reading panel beside it; stacks on phones. */
+:root{
+  --bg:#f3f4f2; --panel:#ffffff; --fg:#1d2124; --muted:#5f676d; --line:#d9ddd8; --ink:#2a2f33;
+  --sel:#1d2124; --sel-fg:#ffffff; --nodata:#c9ccc8; --li-stroke:#ffffff;
+  --arrow-kmt:#1f5fbf; --arrow-dpp:#14874a; --halo:rgba(255,255,255,.9);
+  --font-display:"Noto Serif TC","Songti TC",serif;
+  --font-body:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#15181a; --panel:#1e2225; --fg:#e8eae8; --muted:#a2a9ad; --line:#353b3f; --ink:#e8eae8;
+  --sel:#e8eae8; --sel-fg:#15181a; --nodata:#4a5054; --li-stroke:#15181a;
+  --arrow-kmt:#6aa3ff; --arrow-dpp:#4fd18a; --halo:rgba(21,24,26,.85); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15181a; --panel:#1e2225; --fg:#e8eae8; --muted:#a2a9ad; --line:#353b3f; --ink:#e8eae8;
+  --sel:#e8eae8; --sel-fg:#15181a; --nodata:#4a5054; --li-stroke:#15181a;
+  --arrow-kmt:#6aa3ff; --arrow-dpp:#4fd18a; --halo:rgba(21,24,26,.85); color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:14px;line-height:1.55}
+.wrap{max-width:1320px;margin:0 auto;padding-block:20px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;text-wrap:balance;letter-spacing:.01em}
+.sub{margin:0;color:var(--muted);max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grp-l{font-size:12px;color:var(--muted);letter-spacing:.04em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--fg);padding:5px 11px;cursor:pointer;border-right:1px solid var(--line);font-variant-numeric:tabular-nums}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--sel);color:var(--sel-fg)}
+.seg button:disabled{color:var(--muted);opacity:.45;cursor:not-allowed}
+.seg button:focus-visible,.zbtn:focus-visible,.chk input:focus-visible,.list button:focus-visible{outline:2px solid var(--arrow-kmt);outline-offset:1px}
+.sel{font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--fg);max-width:100%}
+.sel:focus-visible{outline:2px solid var(--arrow-kmt);outline-offset:1px}
+.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;cursor:pointer}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:14px;align-items:start}
+@media (max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}}
+.mapbox{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
+.mapbox svg{display:block;width:100%;touch-action:none;cursor:grab}
+.mapbox svg:active{cursor:grabbing}
+.mapcap{position:absolute;left:12px;top:10px;font-family:var(--font-display);font-weight:600;font-size:1.05rem;pointer-events:none;text-shadow:0 0 4px var(--panel),0 0 2px var(--panel)}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+.zbtn{font:inherit;width:30px;height:30px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:6px;cursor:pointer;font-size:16px;line-height:1}
+.scale{position:absolute;left:12px;bottom:10px;font-size:11px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:6px;pointer-events:none}
+.tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14);border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.55;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:3}
+.tip b{font-weight:700}
+.side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card h2{font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.06em;margin:0}
+.big{display:flex;gap:14px;flex-wrap:wrap}
+.big div{display:flex;flex-direction:column}
+.big .n{font-family:var(--font-display);font-size:1.6rem;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+.big .k{font-size:12px;color:var(--muted)}
+.kmt{color:var(--arrow-kmt)} .dpp{color:var(--arrow-dpp)}
+.legend{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted)}
+.lrow{display:flex;align-items:center;gap:3px}
+.lrow .nm{width:4.4em;flex:none}
+.lrow i{display:block;flex:1;height:11px;min-width:0}
+.lticks{display:flex;gap:3px;font-size:10px;margin-left:calc(4.4em + 3px);font-variant-numeric:tabular-nums}
+.lticks span{flex:1;text-align:center}
+.det table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+.det th,.det td{padding:4px 4px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+.det th:first-child,.det td:first-child{text-align:left}
+.det th{color:var(--muted);font-weight:500}
+.det .nm{font-family:var(--font-display);font-weight:600;font-size:1.1rem}
+.hint{color:var(--muted);font-size:12px;margin:0}
+.list{display:flex;flex-direction:column;gap:2px;font-size:12px;font-variant-numeric:tabular-nums}
+.list button{font:inherit;display:flex;justify-content:space-between;gap:8px;border:0;background:transparent;color:var(--fg);padding:3px 4px;border-radius:4px;cursor:pointer;text-align:left}
+.list button:hover{background:var(--bg)}
+.note{font-size:12px;color:var(--muted);max-width:90ch;margin:0}
+.err{padding:40px 16px;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+
+
+<div class="wrap">
+  <header>
+    <h1>台北市選舉里級地圖</h1>
+    <p class="sub">2002、2010、2026三屆市長選舉，以及2004到2020五屆總統選舉在台北市的結果：國民黨與民進黨候選人在456個里的勝負，以及和任何一屆相比往哪邊移動。</p>
+  </header>
+
+  <div class="bar" role="toolbar" aria-label="地圖設定">
+    <div class="grp yearSeg"><span class="grp-l">市長</span>
+      <div class="seg">
+        <button type="button" id="y2002" data-y="2002">2002</button>
+        <button type="button" id="y2010" data-y="2010">2010</button>
+        <button type="button" id="y2026" data-y="2026" aria-pressed="true">2026</button>
+      </div>
+    </div>
+    <div class="grp yearSeg"><span class="grp-l">總統</span>
+      <div class="seg">
+        <button type="button" id="y2004" data-y="2004">2004</button>
+        <button type="button" id="y2008" data-y="2008">2008</button>
+        <button type="button" id="y2012" data-y="2012">2012</button>
+        <button type="button" id="y2016" data-y="2016">2016</button>
+        <button type="button" id="y2020" data-y="2020">2020</button>
+      </div>
+    </div>
+    <div class="grp"><label class="grp-l" for="baseSel">變化箭頭</label>
+      <select id="baseSel" class="sel"></select>
+    </div>
+    <div class="grp">
+      <label class="chk"><input type="checkbox" id="fillChk" checked>底色</label>
+      <label class="chk"><input type="checkbox" id="ldChk" checked>立委選區界線</label>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="mapbox" id="mapbox">
+      <div class="mapcap" id="mapcap">2026 蔣萬安 vs 沈伯洋</div>
+      <div class="zoom">
+        <button type="button" class="zbtn" id="zin" aria-label="放大">+</button>
+        <button type="button" class="zbtn" id="zout" aria-label="縮小">−</button>
+        <button type="button" class="zbtn" id="zreset" aria-label="重設縮放" style="font-size:12px">⟲</button>
+      </div>
+      <div class="scale" id="scale" hidden></div>
+      <div class="tip" id="tip" hidden></div>
+    </div>
+
+    <aside class="side">
+      <section class="card" id="sumCard">
+        <h2 id="sumTitle">2026年 勝出里數</h2>
+        <div class="big">
+          <div><span class="n kmt" id="nK">—</span><span class="k" id="nKl">蔣萬安</span></div>
+          <div><span class="n dpp" id="nD">—</span><span class="k" id="nDl">沈伯洋</span></div>
+        </div>
+        <p class="hint" id="cityLine">—</p>
+      </section>
+
+      <section class="card" id="arrCard" hidden>
+        <h2 id="arrTitle">變化</h2>
+        <div class="big">
+          <div><span class="n dpp" id="aG">—</span><span class="k">里偏綠（箭頭向左）</span></div>
+          <div><span class="n kmt" id="aB">—</span><span class="k">里偏藍（箭頭向右）</span></div>
+        </div>
+        <p class="hint" id="arrNote"></p>
+        <h2>偏綠最多</h2>
+        <div class="list" id="topG"></div>
+        <h2>偏藍最多</h2>
+        <div class="list" id="topB"></div>
+      </section>
+
+      <section class="card legend-card">
+        <h2>圖例：差距（百分點）</h2>
+        <div class="legend" id="legend"></div>
+      </section>
+
+      <section class="card det" id="detCard">
+        <h2>里別明細</h2>
+        <div id="det"><p class="hint">點地圖上的里，看三屆票數與變化。</p></div>
+      </section>
+    </aside>
+  </div>
+
+  <p class="note">差距＝（國民黨候選人得票 − 民進黨候選人得票）÷ 有效票；第三位以後的候選人（如2012、2016、2020年的宋楚瑜）計入有效票，但不計入藍綠任一方。粗線為現行8個立委選區界線。灰色表示該屆沒有這個里的資料：內湖南湖、寶湖，南港重陽，文山政大、樟文、樟樹、興邦7個里在2010年才設立，2002、2004、2008年沒有資料；2004年中選會資料中內湖區東湖、石潭、湖興、湖元4個里的票數與里名明顯錯位（例如東湖里的票數約等於東湖加安泰），且缺安泰里，因此這5個里2004年不顯示。2008年以前的文山區樟新、樟腳、興豐、萬興與內湖區葫洲、湖興等里範圍較大（後來拆出新里），跨2010年比較時，這些里的箭頭代表的範圍不完全相同。資料：中選會選舉資料庫各屆村里別得票；2010、2026年市長選舉由各投開票所得票依里加總；每屆加總均與台北市總票數相符。里界為內政部村里界圖（經 taiwan-atlas 簡化）。</p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script>
+(() => {
+  const YEARS = [2002, 2004, 2008, 2010, 2012, 2016, 2020, 2026];
+  const CAND = { 2002: ['馬英九', '李應元'], 2004: ['連戰', '陳水扁'], 2008: ['馬英九', '謝長廷'], 2010: ['郝龍斌', '蘇貞昌'], 2012: ['馬英九', '蔡英文'], 2016: ['朱立倫', '蔡英文'], 2020: ['韓國瑜', '蔡英文'], 2026: ['蔣萬安', '沈伯洋'] };
+  const KIND = { 2002: '市長', 2004: '總統', 2008: '總統', 2010: '市長', 2012: '總統', 2016: '總統', 2020: '總統', 2026: '市長' };
+  const elLabel = (y) => y + ' ' + KIND[y];
+  const CLS = [5, 10, 20, 30, 40];
+  const LAB = ['0–5', '5–10', '10–20', '20–30', '30–40', '40+'];
+  const BLUE = ['#c6dbef', '#9ecae1', '#6baed6', '#3182bd', '#08519c', '#08306b'];
+  const GREEN = ['#c7e9c0', '#a1d99b', '#74c476', '#31a354', '#006d2c', '#00441b'];
+  const blue = d3.scaleThreshold().domain(CLS).range(BLUE);
+  const green = d3.scaleThreshold().domain(CLS).range(GREEN);
+  const fillFor = (m) => (m >= 0 ? blue(m) : green(-m));
+  const fmtInt = d3.format(',');
+  const pts = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + d3.format('.2f')(Math.abs(v));
+  const pct = (v) => d3.format('.2f')(v) + '%';
+
+  const state = { year: 2026, base: 0, fill: true, ld: true, sel: null };
+  let GEO, RES, feats, proj, path, svg, gMap, gLi, gLd, gSel, gArr, zoom, transform = d3.zoomIdentity, W = 0, H = 0;
+  const box = document.getElementById('mapbox');
+  const tip = document.getElementById('tip');
+
+  const rec = (key, y) => { const r = RES[key] && RES[key][y]; if (!r) return null; return { kmt: r[0], dpp: r[1], valid: r[2], m: (r[0] - r[1]) / r[2] * 100 }; };
+  const nameOf = (p) => p.town + p.vill;
+
+  function legend() {
+    const el = document.getElementById('legend');
+    el.replaceChildren();
+    const row = (nm, cols, cls) => {
+      const r = document.createElement('div'); r.className = 'lrow';
+      const n = document.createElement('span'); n.className = 'nm ' + cls; n.textContent = nm; r.appendChild(n);
+      cols.forEach((c) => { const i = document.createElement('i'); i.style.background = c; r.appendChild(i); });
+      return r;
+    };
+    el.append(row('國民黨贏', BLUE, 'kmt'), row('民進黨贏', GREEN, 'dpp'));
+    const t = document.createElement('div'); t.className = 'lticks';
+    LAB.forEach((l) => { const s = document.createElement('span'); s.textContent = l; t.appendChild(s); });
+    el.appendChild(t);
+  }
+
+  function size() {
+    W = box.clientWidth;
+    H = Math.round(Math.min(Math.max(W * 1.05, 420), window.innerHeight * 0.86 > 520 ? window.innerHeight * 0.86 : 520));
+    if (W < 500) H = Math.round(W * 1.15);
+  }
+
+  function build() {
+    size();
+    if (svg) svg.remove();
+    svg = d3.select(box).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+      .attr('role', 'img').attr('aria-label', '臺北市各里市長選舉藍綠地圖');
+    const fc = { type: 'FeatureCollection', features: feats };
+    proj = d3.geoMercator().fitExtent([[16, 40], [W - 16, H - 34]], fc);
+    path = d3.geoPath(proj);
+    feats.forEach((f) => { f.properties.px = proj([f.properties.cx, f.properties.cy]); });
+    gMap = svg.append('g');
+    gLi = gMap.append('g');
+    gLd = gMap.append('g').style('pointer-events', 'none');
+    gSel = gMap.append('g').style('pointer-events', 'none');
+    gArr = svg.append('g').style('pointer-events', 'none');
+    gLi.selectAll('path').data(feats).join('path').attr('d', path)
+      .attr('vector-effect', 'non-scaling-stroke')
+      .style('stroke', 'var(--li-stroke)').style('stroke-width', 0.6)
+      .on('pointerenter pointermove', (ev, f) => showTip(ev, f))
+      .on('pointerleave', () => { tip.hidden = true; })
+      .on('click', (ev, f) => { state.sel = f.properties.key; detail(); drawSel(); });
+    gLd.selectAll('path').data(GEO.districts).join('path').attr('d', path).attr('vector-effect', 'non-scaling-stroke')
+      .style('fill', 'none').style('stroke', 'var(--ink)').style('stroke-width', 1.4).style('stroke-opacity', 0.7);
+    zoom = d3.zoom().scaleExtent([1, 10]).translateExtent([[0, 0], [W, H]]).on('zoom', (ev) => {
+      transform = ev.transform; gMap.attr('transform', transform); drawArrows();
+    });
+    svg.call(zoom).on('dblclick.zoom', null);
+    if (transform.k !== 1) svg.call(zoom.transform, transform);
+    render();
+  }
+
+  function render() {
+    const y = state.year;
+    gLi.selectAll('path')
+      .style('fill', (f) => {
+        if (!state.fill) return rec(f.properties.key, y) ? 'var(--panel)' : 'var(--nodata)';
+        const r = rec(f.properties.key, y); return r ? fillFor(r.m) : 'var(--nodata)';
+      })
+      .style('fill-opacity', state.fill && state.base ? 0.72 : 1)
+      .style('stroke', state.fill ? 'var(--li-stroke)' : 'var(--line)');
+    gLd.attr('display', state.ld ? null : 'none');
+    document.getElementById('mapcap').textContent = elLabel(y) + '　' + CAND[y][0] + ' vs ' + CAND[y][1] + (state.base ? '　箭頭：相對' + elLabel(state.base) : '');
+    drawArrows(); drawSel(); summary(); detail();
+  }
+
+  function arrowK() { return Math.max(0.55, (W * 0.075) / 40); }
+  function drawArrows() {
+    const sc = document.getElementById('scale');
+    if (!state.base) { gArr.selectAll('*').remove(); sc.hidden = true; return; }
+    const k = arrowK();
+    const items = [];
+    feats.forEach((f) => {
+      const a = rec(f.properties.key, state.base), b = rec(f.properties.key, state.year);
+      if (!a || !b) return;
+      const [x, y] = transform.apply(f.properties.px);
+      items.push({ x, y, d: b.m - a.m });
+    });
+    const ap = (it) => {
+      const len = Math.max(1.5, Math.abs(it.d) * k), s = it.d < 0 ? -1 : 1, x2 = it.x + s * len, hs = Math.min(4.5, 1.6 + len * 0.22);
+      return `M${it.x},${it.y}H${x2}M${x2},${it.y}l${-s * hs},${-hs * 0.7}M${x2},${it.y}l${-s * hs},${hs * 0.7}`;
+    };
+    gArr.selectAll('path.h').data(state.fill ? items : []).join('path').attr('class', 'h').attr('d', ap)
+      .style('fill', 'none').style('stroke', 'var(--halo)').style('stroke-width', 3.2).style('stroke-linecap', 'round');
+    gArr.selectAll('path.a').data(items).join('path').attr('class', 'a').attr('d', ap)
+      .style('fill', 'none').style('stroke', (it) => (it.d < 0 ? 'var(--arrow-dpp)' : 'var(--arrow-kmt)'))
+      .style('stroke-width', 1.5).style('stroke-linecap', 'round').style('stroke-linejoin', 'round');
+    sc.hidden = false;
+    sc.replaceChildren();
+    const s = d3.select(sc).append('svg').attr('width', 20 * k + 8).attr('height', 10).style('display', 'block').style('touch-action', 'auto').style('cursor', 'default');
+    s.append('path').attr('d', `M1,5H${20 * k + 1}M${20 * k + 1},5l-4,-3M${20 * k + 1},5l-4,3`).style('fill', 'none').style('stroke', 'var(--fg)').style('stroke-width', 1.4);
+    const t = document.createElement('span'); t.textContent = '= 20 百分點'; sc.appendChild(t);
+  }
+
+  function drawSel() {
+    const f = feats.filter((x) => x.properties.key === state.sel);
+    gSel.selectAll('path').data(f).join('path').attr('d', path).attr('vector-effect', 'non-scaling-stroke')
+      .style('fill', 'none').style('stroke', 'var(--fg)').style('stroke-width', 2.4);
+  }
+
+  function showTip(ev, f) {
+    const p = f.properties, y = state.year, r = rec(p.key, y);
+    const lines = [[nameOf(p) + '（第' + p.ld + '區）', true]];
+    if (r) {
+      lines.push([CAND[y][0] + ' ' + fmtInt(r.kmt) + '　' + CAND[y][1] + ' ' + fmtInt(r.dpp)]);
+      lines.push(['差距 ' + pts(r.m) + ' 百分點（' + (r.m >= 0 ? '藍贏' : '綠贏') + '）']);
+    } else lines.push([y + '年無此里資料']);
+    if (state.base) {
+      const a = rec(p.key, state.base);
+      if (a && r) { const d = r.m - a.m; lines.push(['相對' + elLabel(state.base) + '：' + pts(d) + ' 百分點，' + (d < 0 ? '偏綠' : d > 0 ? '偏藍' : '不變')]); }
+      else lines.push([state.base + '年無此里資料，無法比較']);
+    }
+    tip.replaceChildren(...lines.map(([t, b]) => { const d = document.createElement('div'); if (b) { const s = document.createElement('b'); s.textContent = t; d.appendChild(s); } else d.textContent = t; return d; }));
+    tip.hidden = false;
+    const bb = box.getBoundingClientRect();
+    let x = ev.clientX - bb.left + 14, yy = ev.clientY - bb.top + 14;
+    if (x + tip.offsetWidth > bb.width - 4) x = Math.max(4, ev.clientX - bb.left - tip.offsetWidth - 14);
+    if (yy + tip.offsetHeight > bb.height - 4) yy = Math.max(4, ev.clientY - bb.top - tip.offsetHeight - 14);
+    tip.style.left = x + 'px'; tip.style.top = yy + 'px';
+  }
+
+  function summary() {
+    const y = state.year;
+    let k = 0, d = 0, sk = 0, sd = 0, sv = 0;
+    Object.keys(RES).forEach((key) => { const r = rec(key, y); if (!r) return; if (r.kmt > r.dpp) k++; else if (r.dpp > r.kmt) d++; sk += r.kmt; sd += r.dpp; sv += r.valid; });
+    document.getElementById('sumTitle').textContent = elLabel(y) + '選舉 勝出里數';
+    document.getElementById('nK').textContent = k; document.getElementById('nKl').textContent = CAND[y][0] + '（國民黨）';
+    document.getElementById('nD').textContent = d; document.getElementById('nDl').textContent = CAND[y][1] + '（民進黨）';
+    document.getElementById('cityLine').textContent = '全市：' + CAND[y][0] + ' ' + pct(sk / sv * 100) + '，' + CAND[y][1] + ' ' + pct(sd / sv * 100) + '，差距 ' + pts((sk - sd) / sv * 100) + ' 百分點。';
+    const ac = document.getElementById('arrCard');
+    if (!state.base) { ac.hidden = true; return; }
+    ac.hidden = false;
+    const ch = [];
+    feats.forEach((f) => { const a = rec(f.properties.key, state.base), b = rec(f.properties.key, y); if (a && b) ch.push({ f, d: b.m - a.m }); });
+    const g = ch.filter((c) => c.d < 0), b = ch.filter((c) => c.d > 0);
+    document.getElementById('arrTitle').textContent = elLabel(state.base) + ' → ' + elLabel(y) + ' 變化';
+    document.getElementById('aG').textContent = g.length; document.getElementById('aB').textContent = b.length;
+    const med = d3.median(ch, (c) => c.d);
+    document.getElementById('arrNote').textContent = '可比較的 ' + ch.length + ' 個里，中位數移動 ' + pts(med) + ' 百分點。';
+    const list = (id, arr) => {
+      const el = document.getElementById(id); el.replaceChildren();
+      if (!arr.length) { const p = document.createElement('span'); p.className = 'hint'; p.textContent = '無'; el.appendChild(p); return; }
+      arr.forEach((c) => {
+        const bt = document.createElement('button'); bt.type = 'button';
+        const a = document.createElement('span'); a.textContent = nameOf(c.f.properties);
+        const v = document.createElement('span'); v.className = c.d < 0 ? 'dpp' : 'kmt'; v.textContent = pts(c.d);
+        bt.append(a, v); bt.addEventListener('click', () => { state.sel = c.f.properties.key; detail(); drawSel(); focusOn(c.f); });
+        el.appendChild(bt);
+      });
+    };
+    list('topG', g.sort((p, q) => p.d - q.d).slice(0, 5));
+    list('topB', b.sort((p, q) => q.d - p.d).slice(0, 5));
+  }
+
+  function focusOn(f) {
+    const [x, y] = f.properties.px, k = Math.max(transform.k, 4);
+    svg.transition().duration(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 500)
+      .call(zoom.transform, d3.zoomIdentity.translate(W / 2 - x * k, H / 2 - y * k).scale(k));
+  }
+
+  function detail() {
+    const el = document.getElementById('det');
+    if (!state.sel) return;
+    const f = feats.find((x) => x.properties.key === state.sel); if (!f) return;
+    const p = f.properties;
+    el.replaceChildren();
+    const h = document.createElement('div'); h.className = 'nm'; h.textContent = nameOf(p);
+    const s = document.createElement('div'); s.className = 'hint'; s.textContent = '立委第' + p.ld + '選區';
+    const tb = document.createElement('table');
+    const hr = document.createElement('tr');
+    ['選舉', '國民黨', '民進黨', '差距'].forEach((t) => { const th = document.createElement('th'); th.textContent = t; hr.appendChild(th); });
+    tb.appendChild(hr);
+    let prev = null;
+    YEARS.forEach((y) => {
+      const r = rec(p.key, y);
+      const tr = document.createElement('tr');
+      const c = (t, cls) => { const td = document.createElement('td'); td.textContent = t; if (cls) td.className = cls; tr.appendChild(td); };
+      c(elLabel(y));
+      if (r) { c(fmtInt(r.kmt)); c(fmtInt(r.dpp)); c(pts(r.m), r.m >= 0 ? 'kmt' : 'dpp'); } else { c('—'); c('—'); c('無資料'); }
+      if (y === state.year) tr.style.fontWeight = '700';
+      tb.appendChild(tr);
+    });
+    const ch = document.createElement('div'); ch.className = 'hint';
+    const rb = state.base ? rec(p.key, state.base) : null, ry = rec(p.key, state.year);
+    ch.textContent = rb && ry ? elLabel(state.base) + ' → ' + elLabel(state.year) + '：' + pts(ry.m - rb.m) + ' 百分點' : '';
+    el.append(h, s, tb, ch);
+  }
+
+  const baseSel = document.getElementById('baseSel');
+  function syncBase() {
+    document.querySelectorAll('.yearSeg button').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.y === state.year)));
+    if (state.base && state.base >= state.year) state.base = 0;
+    baseSel.replaceChildren(new Option('不顯示', '0'), ...YEARS.filter((y) => y < state.year).reverse().map((y) => new Option('相對 ' + elLabel(y) + '（' + CAND[y][0] + ' vs ' + CAND[y][1] + '）', String(y))));
+    baseSel.value = String(state.base);
+  }
+
+  document.querySelectorAll('.yearSeg').forEach((g) => g.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    state.year = +b.dataset.y; syncBase(); if (feats) render();
+  }));
+  baseSel.addEventListener('change', () => { state.base = +baseSel.value; if (feats) render(); });
+  document.getElementById('fillChk').addEventListener('change', (e) => { state.fill = e.target.checked; if (feats) render(); });
+  document.getElementById('ldChk').addEventListener('change', (e) => { state.ld = e.target.checked; if (feats) render(); });
+  document.getElementById('zin').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.scaleBy, 1.6));
+  document.getElementById('zout').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.6));
+  document.getElementById('zreset').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.transform, d3.zoomIdentity));
+
+  syncBase(); legend();
+  Promise.all([fetch('geo.json').then((r) => r.json()), fetch('results.json').then((r) => r.json())])
+    .then(([g, r]) => {
+      GEO = g; RES = r; feats = g.features;
+      state.sel = '大同建功';
+      build();
+      let lastW = box.clientWidth;
+      new ResizeObserver(() => { if (Math.abs(box.clientWidth - lastW) > 4) { lastW = box.clientWidth; transform = d3.zoomIdentity; build(); } }).observe(box);
+    })
+    .catch(() => {
+      const d = document.createElement('div'); d.className = 'err'; d.textContent = '地圖資料沒有載入。請重新整理頁面再試一次。'; box.appendChild(d);
+    });
+})();
+</script>
+
+</body>
+</html>
