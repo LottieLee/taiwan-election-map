@@ -55,7 +55,9 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 .maphint{position:absolute;left:12px;bottom:10px;font-size:11px;color:var(--muted);pointer-events:none;text-shadow:0 0 3px var(--panel)}
 .zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
 .zbtn{font:inherit;width:30px;height:30px;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:6px;cursor:pointer;font-size:16px;line-height:1}
-.scale{position:absolute;right:12px;bottom:10px;font-size:11px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:6px;pointer-events:none}
+.attr{position:absolute;right:6px;bottom:3px;font-size:10px;color:var(--muted);background:color-mix(in srgb,var(--panel) 75%,transparent);padding:0 4px;border-radius:3px}
+.attr a{color:inherit}
+.scale{position:absolute;right:12px;bottom:22px;font-size:11px;white-space:nowrap;color:var(--muted);display:flex;align-items:center;gap:6px;pointer-events:none}
 .tip{position:absolute;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 14px rgba(0,0,0,.14);border-radius:6px;padding:8px 10px;font-size:12px;line-height:1.55;white-space:nowrap;font-variant-numeric:tabular-nums;z-index:3}
 .loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px;pointer-events:none;background:color-mix(in srgb,var(--panel) 60%,transparent)}
 .side{display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -112,7 +114,8 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
     <div class="grp" id="layerGrp" hidden><span class="grp-l">層級</span>
       <div class="seg" id="segLayer"><button type="button" data-m="town">鄉鎮市區</button><button type="button" data-m="vill">村里</button></div>
     </div>
-    <div class="grp"><label class="chk"><input type="checkbox" id="fillChk" checked>底色</label><label class="chk"><input type="checkbox" id="lyChk">立委選區</label></div>
+    <div class="grp"><label class="chk"><input type="checkbox" id="fillChk" checked>底色</label><label class="chk"><input type="checkbox" id="lyChk">立委選區</label>
+      <label class="grp-l" for="baseMap">底圖</label><select id="baseMap" class="sel"><option value="carto">淺色地圖</option><option value="osm">OSM 標準</option><option value="none">無</option></select></div>
   </div>
 
   <nav class="crumb" id="crumb" aria-label="目前位置"></nav>
@@ -127,6 +130,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
       </div>
       <div class="maphint" id="maphint"></div>
       <div class="scale" id="scale" hidden></div>
+      <div class="attr" id="attr"></div>
       <div class="tip" id="tip" hidden></div>
       <div class="loading" id="loading">載入中…</div>
     </div>
@@ -185,8 +189,8 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 
   let NAT, TW, LY, LYT, LYALL = null, SL = {}, CODE2NAME = {};
   const CF = {}, GEO = {};
-  const state = { slot: 'L2026', base: '', metric: 'margin', fill: true, ly: false, lyFocus: null, county: null, mode: 'town', town: null, sel: null };
-  let svg, gMap, gFill, gLines, gSel, gArr, gIns, zoom, transform = d3.zoomIdentity, W = 0, H = 0, proj, path;
+  const state = { basemap: 'carto', slot: 'L2026', base: '', metric: 'margin', fill: true, ly: false, lyFocus: null, county: null, mode: 'town', town: null, sel: null };
+  let gTiles, gLabels, svg, gMap, gFill, gLines, gSel, gArr, gIns, zoom, transform = d3.zoomIdentity, W = 0, H = 0, proj, path;
   let shapes = []; // {id, name, kind, feature, px:[x,y], rec(slot), merged(slot)}
 
   // ---------- data helpers ----------
@@ -326,8 +330,10 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
     transform = d3.zoomIdentity;
     svg = d3.select(box).insert('svg', '.zoom').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
       .attr('aria-label', (state.county ? CODE2NAME[state.county] : '全台') + '選舉結果地圖');
+    gTiles = svg.append('g').style('pointer-events', 'none');
     gMap = svg.append('g'); gFill = gMap.append('g'); gLines = gMap.append('g').style('pointer-events', 'none');
-    gSel = gMap.append('g').style('pointer-events', 'none'); gIns = svg.append('g'); gArr = svg.append('g').style('pointer-events', 'none');
+    gSel = gMap.append('g').style('pointer-events', 'none'); gLabels = svg.append('g').style('pointer-events', 'none');
+    gIns = svg.append('g'); gArr = svg.append('g').style('pointer-events', 'none');
     shapes = [];
     const pre = slotPre(state.slot);
     if (!state.county) {
@@ -342,7 +348,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
       INSET.forEach((code, i) => {
         const s = all.find((x) => x.code === code); const x0 = 12, y0 = narrow ? H - (2 - i) * (ih + 22) - 8 : 44 + i * (ih + 26);
         const pj = d3.geoMercator().fitExtent([[x0 + 6, y0 + 6], [x0 + iw - 6, y0 + ih - 6]], s.f); const pth = d3.geoPath(pj);
-        gIns.append('rect').attr('x', x0).attr('y', y0).attr('width', iw).attr('height', ih).attr('rx', 4).style('fill', 'none').style('stroke', 'var(--line)');
+        gIns.append('rect').attr('x', x0).attr('y', y0).attr('width', iw).attr('height', ih).attr('rx', 4).style('fill', 'var(--panel)').style('stroke', 'var(--line)');
         gIns.append('text').attr('x', x0 + 4).attr('y', y0 + ih + 14).text(s.name).style('font-size', '11px').style('fill', 'var(--muted)');
         shapes.push({ ...s, kind, inset: true, d: pth(s.f), px: pth.centroid(s.f) });
       });
@@ -379,7 +385,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
       .on('click', (ev, s) => onClick(s));
     bind(gFill.selectAll('path').data(inMain).join('path'));
     bind(gIns.selectAll('path.u').data(inIns).join('path').attr('class', 'u'));
-    zoom = d3.zoom().scaleExtent([1, state.county ? 40 : 12]).translateExtent([[0, 0], [W, H]]).on('zoom', (ev) => { transform = ev.transform; gMap.attr('transform', transform); drawArrows(); });
+    zoom = d3.zoom().scaleExtent([1, state.county ? 40 : 12]).translateExtent([[0, 0], [W, H]]).on('zoom', (ev) => { transform = ev.transform; gMap.attr('transform', transform); drawTiles(); drawArrows(); });
     svg.call(zoom).on('dblclick.zoom', null);
     if (state.county && state.mode === 'vill' && (state.town || state.lyFocus)) {
       const fs = state.lyFocus ? lyFeatures().filter((f) => f.properties.id === state.lyFocus).map((f) => ({ f })) : shapes.filter((s) => s.ts === state.town);
@@ -390,6 +396,40 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
       }
     }
     render();
+  }
+  // ---------- real-world base map (OSM data; CARTO or OSM raster tiles) ----------
+  const dark = () => matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
+  function tileURL(kind, z, x, y) {
+    const sub = 'abcd'[(x + y) % 4];
+    if (state.basemap === 'osm') return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+    const style = (dark() ? 'dark' : 'light') + (kind === 'label' ? '_only_labels' : '_nolabels');
+    return `https://${sub}.basemaps.cartocdn.com/${style}/${z}/${x}/${y}${devicePixelRatio > 1 ? '@2x' : ''}.png`;
+  }
+  function tilesFor() {
+    const S = proj.scale() * 2 * Math.PI * transform.k; // world size in px
+    const [cx, cy] = transform.apply(proj.translate());
+    const ox = cx - S / 2, oy = cy - S / 2;
+    const z = Math.max(0, Math.min(19, Math.round(Math.log2(S / 256))));
+    const n = 2 ** z, ts = S / n, out = [];
+    const x0 = Math.max(0, Math.floor(-ox / ts)), x1 = Math.min(n - 1, Math.floor((W - ox) / ts));
+    const y0 = Math.max(0, Math.floor(-oy / ts)), y1 = Math.min(n - 1, Math.floor((H - oy) / ts));
+    for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) out.push({ z, x, y, px: ox + x * ts, py: oy + y * ts, ts });
+    return out;
+  }
+  function drawTiles() {
+    const attr = document.getElementById('attr');
+    if (!gTiles) return;
+    if (state.basemap === 'none' || !proj) { gTiles.selectAll('*').remove(); gLabels.selectAll('*').remove(); attr.replaceChildren(); return; }
+    const t = tilesFor(); const key = (d) => d.z + '/' + d.x + '/' + d.y;
+    const put = (g, kind) => g.selectAll('image').data(t, key).join((en) => en.append('image').attr('href', (d) => tileURL(kind, d.z, d.x, d.y)).attr('preserveAspectRatio', 'none'))
+      .attr('x', (d) => d.px).attr('y', (d) => d.py).attr('width', (d) => d.ts + 0.5).attr('height', (d) => d.ts + 0.5);
+    put(gTiles, 'base');
+    if (state.basemap === 'carto') put(gLabels, 'label'); else gLabels.selectAll('*').remove();
+    gTiles.style('opacity', state.basemap === 'osm' ? 0.9 : 1);
+    attr.replaceChildren();
+    const a1 = document.createElement('a'); a1.href = 'https://www.openstreetmap.org/copyright'; a1.target = '_blank'; a1.rel = 'noopener'; a1.textContent = '© OpenStreetMap';
+    attr.append(a1);
+    if (state.basemap === 'carto') { const a2 = document.createElement('a'); a2.href = 'https://carto.com/attributions'; a2.target = '_blank'; a2.rel = 'noopener'; a2.textContent = '© CARTO'; attr.append(document.createTextNode(' '), a2); }
   }
   function recOf(s, slot) {
     if (s.kind === 'unit') return natRec(slot, s.id);
@@ -404,10 +444,10 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   function render() {
     const fillSel = gFill.selectAll('path').filter(() => true);
     const style = (sel) => sel.style('fill', (s) => { const r = recOf(s, state.slot); if (!r) return 'var(--nodata)'; return state.fill ? fillOf(r) : 'var(--panel)'; })
-      .style('fill-opacity', state.fill && state.base ? 0.72 : 1)
+      .style('fill-opacity', state.fill ? (state.basemap === 'none' ? (state.base ? 0.72 : 1) : (state.base ? 0.55 : state.basemap === 'osm' ? 0.62 : 0.72)) : 1)
       .style('stroke', state.fill ? 'var(--li-stroke)' : 'var(--line)');
     style(gFill.selectAll('path')); style(gIns.selectAll('path.u'));
-    caption(); legend(); drawArrows(); drawSel(); summary(); detail(); crumb(); hint();
+    drawTiles(); caption(); legend(); drawArrows(); drawSel(); summary(); detail(); crumb(); hint();
   }
   function caption() {
     const tn = state.county && state.mode === 'vill' && state.town ? (townFeatures(state.county).find((f) => f.properties.k === state.town) || { properties: { t: '' } }).properties.t : '';
@@ -649,6 +689,8 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   baseSel.addEventListener('change', () => { state.base = baseSel.value; syncControls(); render(); });
   metricSel.addEventListener('change', () => { state.metric = metricSel.value; syncControls(); render(); });
   document.getElementById('fillChk').addEventListener('change', (e) => { state.fill = e.target.checked; render(); });
+  document.getElementById('baseMap').addEventListener('change', (e) => { state.basemap = e.target.value; gTiles && gTiles.selectAll('*').remove(); gLabels && gLabels.selectAll('*').remove(); try { localStorage.setItem('basemap', state.basemap); } catch (err) {} render(); });
+  try { const bm = localStorage.getItem('basemap'); if (bm && ['carto', 'osm', 'none'].includes(bm)) { state.basemap = bm; document.getElementById('baseMap').value = bm; } } catch (err) {}
   document.getElementById('lyChk').addEventListener('change', (e) => { state.ly = e.target.checked; state.lyFocus = null; if (state.sel && state.sel.kind === 'ly') state.sel = state.county ? { kind: 'town-county', id: state.county } : null; go(); });
   document.getElementById('segLayer').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || b.disabled || b.dataset.m === state.mode) return; state.mode = b.dataset.m; if (state.mode === 'town') { state.town = null; state.lyFocus = null; } go(); });
   document.getElementById('zin').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.scaleBy, 1.6));
@@ -663,7 +705,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
       '1997、2001年縣市長選舉，中選會只有鄉鎮市區層級的資料，這兩屆只能看到鄉鎮。2004年總統選舉中選會資料檔有幾處村里代碼錯位：台北縣五股以下15個鄉、台中市與花蓮縣卓溪鄉改用中選會選舉資料庫網站的數字；台北市內湖區東湖、石潭、湖興、湖元四里票數與里名錯位且缺安泰里，這5里2004年不顯示。',
       '村里界：每個縣市、每一屆各自採用最接近、對得最好的一版村里界（內政部國土測繪中心2014到2026年各版）。2014年以前的選舉只能用2014年的里界，當時已經廢止或合併的舊里畫不出來，例如2012年以前的嘉義市約有兩成選票、1996年的台南約一成在地圖上是空的；鄉鎮與縣市層級則直接用官方小計，不受影響。2026年4月以後新設的村里（高雄左營、鼓山等14里，新北林口等）還沒有界圖，這些新里的票不在村里圖上。有些村里在部分屆次合併申報，兩里用同一組票數上色。',
       '立委選區：勾選後，全台與縣市兩層改按現行（2024年）73個區域立委選區上色，村里層則畫出選區界線。每一屆的選區得票都由該屆村里得票依現行選區加總（選區與村里的對應取自中選會2024年區域立委選舉資料，並與維基百科的選區範圍核對過），所以早年選舉也能按今天的選區比較；村里對不上的選票（見上一段）不在加總內，1997、2001年縣市長沒有村里資料，選區看不到。',
-      '資料來源：中選會選舉資料庫各屆投開票所得票（kiang/db.cec.gov.tw 整理的 voteData），2026年縣市長為中選會各縣市「候選人在各投開票所得票數一覽表」依村里加總；村里界為內政部國土測繪中心村里界圖（kiang/taiwan_basecode 整理），鄉鎮與縣市界為 taiwan-atlas。'
+      '資料來源：中選會選舉資料庫各屆投開票所得票（kiang/db.cec.gov.tw 整理的 voteData），2026年縣市長為中選會各縣市「候選人在各投開票所得票數一覽表」依村里加總；村里界為內政部國土測繪中心村里界圖（kiang/taiwan_basecode 整理），鄉鎮與縣市界為 taiwan-atlas；底圖為 © OpenStreetMap 貢獻者，淺色地圖由 CARTO 提供。'
     ].forEach((t) => { const p = document.createElement('p'); p.textContent = t; el.appendChild(p); });
   }
 
