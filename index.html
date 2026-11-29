@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>:root{color-scheme:light dark}body{margin:0;font:14px system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style>
-<title>台北市選舉里級地圖</title>
+<title>台北台中里級選舉地圖</title>
+<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap">
 <style>
@@ -34,6 +35,9 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
 .seg button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--fg);padding:5px 11px;cursor:pointer;border-right:1px solid var(--line);font-variant-numeric:tabular-nums}
 .seg button:last-child{border-right:0}
+@media (max-width:600px){.seg{flex-wrap:wrap;max-width:100%}.seg button{padding:5px 9px;border-bottom:1px solid var(--line);margin-bottom:-1px}.grp{max-width:100%;min-width:0}.grp .sel{flex:1 1 100%;min-width:0;width:100%}.det table{font-size:11px}.det th,.det td{padding:3px 2px}}
+#det{overflow-x:auto}
+[hidden]{display:none!important}
 .seg button[aria-pressed="true"]{background:var(--sel);color:var(--sel-fg)}
 .seg button:disabled{color:var(--muted);opacity:.45;cursor:not-allowed}
 .seg button:focus-visible,.zbtn:focus-visible,.chk input:focus-visible,.list button:focus-visible{outline:2px solid var(--arrow-kmt);outline-offset:1px}
@@ -83,17 +87,17 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 .note{font-size:12px;color:var(--muted);max-width:90ch;margin:0}
 .err{padding:40px 16px;text-align:center;color:var(--muted)}
 </style>
-</head>
-<body>
-
 
 <div class="wrap">
   <header>
-    <h1>台北市選舉里級地圖</h1>
-    <p class="sub">1994到2026年台北市9屆市長選舉、8屆總統選舉，每個里由誰勝出、贏多少，以及和任何一屆相比往哪邊移動。</p>
+    <h1 id="h1">台北市選舉里級地圖</h1>
+    <p class="sub" id="subLine">—</p>
   </header>
 
   <div class="bar" role="toolbar" aria-label="地圖設定">
+    <div class="grp"><span class="grp-l">城市</span>
+      <div class="seg" id="segC"><button type="button" data-c="tpe" aria-pressed="true">台北</button><button type="button" data-c="tc" aria-pressed="false">台中</button></div>
+    </div>
     <div class="grp yearSeg"><span class="grp-l">市長</span>
       <div class="seg" id="segM"></div>
     </div>
@@ -159,7 +163,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
     </aside>
   </div>
 
-  <p class="note">顏色：國民黨藍、民進黨綠、新黨黃（1994趙少康、1998王建煊）、白色為柯文哲（2014、2018、2024）與黃珊珊（2022）、橘色為宋楚瑜（2000、2006）、紫色為1996年的林洋港、陳履安。底色由該里得票最多的候選人決定，深淺是他領先第二名多少百分點（以有效票為分母）。2014年民進黨未提名，所以那一屆不能算藍綠差距。灰色表示該屆沒有這個里的資料：1994到2000年台北市只有435個里，其中文昌、農場、青峰3里後來併入他里，另有24個現行里當時還不存在；內湖南湖、寶湖，南港重陽，文山政大、樟文、樟樹、興邦7里在2010年才設立；2004年中選會資料中內湖區東湖、石潭、湖興、湖元4里的票數與里名錯位、且缺安泰里，所以這5里2004年不顯示。2002年前後與2010年前後都有里界調整，跨這兩個時點比較時部分里的範圍不完全相同；1996、2000年少數里的總票數與前後屆差距較大，可能是投開票所歸里方式不同，得票率仍可參考。粗線為現行8個立委選區界線。資料：中選會選舉資料庫各屆村里別得票；2010、2026年市長選舉由各投開票所得票依里加總；每屆各候選人加總均與台北市總得票相符。里界為內政部村里界圖（經 taiwan-atlas 簡化）。</p>
+  <p class="note" id="noteLine"></p>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
@@ -181,7 +185,12 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   const pct = (v) => p2(v) + '%';
 
   let EL = [], BYID = {}, DATA = {}, GEO, feats;
-  const state = { id: 'M2026', base: '', metric: 'margin', fill: true, ld: true, sel: '大同建功' };
+  const CITY = {
+    tpe: { name: '台北市', geo: 'geo.json', res: 'results.json', sel: '大同建功', sub: "1994到2026年台北市9屆市長選舉、8屆總統選舉，每個里由誰勝出、贏多少，以及和任何一屆相比往哪邊移動。", note: "顏色：國民黨藍、民進黨綠、新黨黃（1994趙少康、1998王建煊）、白色為柯文哲（2014、2018、2024）與黃珊珊（2022）、橘色為宋楚瑜（2000、2006）、紫色為1996年的林洋港、陳履安。底色由該里得票最多的候選人決定，深淺是他領先第二名多少百分點（以有效票為分母）。2014年民進黨未提名，所以那一屆不能算藍綠差距。灰色表示該屆沒有這個里的資料：1994到2000年台北市只有435個里，其中文昌、農場、青峰3里後來併入他里，另有24個現行里當時還不存在；內湖南湖、寶湖，南港重陽，文山政大、樟文、樟樹、興邦7里在2010年才設立；2004年中選會資料中內湖區東湖、石潭、湖興、湖元4里的票數與里名錯位、且缺安泰里，所以這5里2004年不顯示。2002年前後與2010年前後都有里界調整，跨這兩個時點比較時部分里的範圍不完全相同；1996、2000年少數里的總票數與前後屆差距較大，可能是投開票所歸里方式不同，得票率仍可參考。粗線為現行8個立委選區界線。資料：中選會選舉資料庫各屆村里別得票；2010、2026年市長選舉由各投開票所得票依里加總；每屆各候選人加總均與台北市總得票相符。里界為內政部村里界圖（經 taiwan-atlas 簡化）。" },
+    tc: { name: '台中市', geo: 'geo_tc.json', res: 'results_tc.json', sel: '西屯福安', sub: "1996到2026年台中市6屆市長（2005年為縣＋市）與8屆總統選舉，縣市合併前以原臺中縣、臺中市加總。每個里由誰勝出、贏多少，以及和任何一屆相比往哪邊移動。", note: "顏色：國民黨藍、民進黨綠、白色為2024年柯文哲、橘色為宋楚瑜（2000、2012、2016、2020）、紫色為1996年的林洋港、陳履安。底色由該里得票最多的候選人決定，深淺是他領先第二名多少百分點（以有效票為分母）。縣市合併前以原臺中縣、臺中市加總：2005年縣長（黃仲生對邱太三）與市長（胡志強對林佳龍）按政黨合併成「國民黨」「民進黨」兩欄；1996到2008年總統選舉把縣、市各里放在同一張圖。1997、2001年縣市長選舉中選會沒有村里別資料，所以沒有放。2026年另有司法正義黨洪麗華（14,113票），只計入有效票，不單獨顯示。里界採2021年內政部村里界（625個里）。灰色表示該屆沒有這個里的資料：1996、2000年原臺中市中、東、南、西、北區等地的里與現行里不同（約50個舊里無法對應，約占有效票4%，另有約100個現行里當時還不存在）；2004、2005年太平、大雅等地有20多個里當時還沒分設。少數選舉把兩里合併回報（例如2014、2016年西屯福恩、協和，2008年北區樂英、金華），這兩里用同一組票數上色，所以全市加總會略多於官方數字。里界與投開票所歸里方式歷年有調整，跨屆比較時少數里的票數規模落差較大，得票率仍可參考。粗線為現行8個立委選區界線。資料：中選會選舉資料庫各屆村里別得票；2026年市長選舉由各投開票所得票依里加總（江啟臣741,231票、何欣純776,310票）。里界為內政部村里界圖（經 taiwan-atlas 簡化）。" }
+  };
+  const CACHE = {};
+  const state = { city: 'tpe', id: 'M2026', base: '', metric: 'margin', fill: true, ld: true, sel: '大同建功' };
   let proj, path, svg, gMap, gLi, gLd, gSel, gArr, zoom, transform = d3.zoomIdentity, W = 0, H = 0;
   const box = document.getElementById('mapbox');
   const tip = document.getElementById('tip');
@@ -231,15 +240,18 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
 
   function size() {
     W = box.clientWidth;
-    H = Math.round(Math.min(Math.max(W * 1.05, 420), Math.max(window.innerHeight * 0.86, 520)));
-    if (W < 500) H = Math.round(W * 1.15);
+    const b = d3.geoPath(d3.geoMercator().fitWidth(1000, { type: 'FeatureCollection', features: feats })).bounds({ type: 'FeatureCollection', features: feats });
+    const asp = (b[1][1] - b[0][1]) / (b[1][0] - b[0][0]);
+    const ideal = (W - 32) * asp + 74;
+    H = Math.round(Math.min(Math.max(ideal, 360), Math.max(window.innerHeight * 0.86, 520)));
+    if (W < 500) H = Math.round(Math.max(ideal, 300));
   }
 
   function build() {
     size();
     if (svg) svg.remove();
     svg = d3.select(box).insert('svg', ':first-child').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
-      .attr('role', 'img').attr('aria-label', '臺北市各里選舉結果地圖');
+      .attr('role', 'img').attr('aria-label', CITY[state.city].name + '各里選舉結果地圖');
     const fc = { type: 'FeatureCollection', features: feats };
     proj = d3.geoMercator().fitExtent([[16, 40], [W - 16, H - 34]], fc);
     path = d3.geoPath(proj);
@@ -341,7 +353,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
       const r = document.createElement('b'); r.textContent = (wins[c.name] || 0) + ' 里';
       row.append(l, r); el.appendChild(row);
     });
-    document.getElementById('cityLine').textContent = '得票率為有資料各里加總，分母是有效票。';
+    document.getElementById('cityLine').textContent = CITY[state.city].name + '有資料各里加總，分母是有效票。';
 
     const ac = document.getElementById('arrCard');
     if (!state.base) { ac.hidden = true; return; }
@@ -353,7 +365,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
     const big = document.getElementById('arrBig');
     if (!ch.length) {
       warn.hidden = false; big.hidden = true;
-      warn.textContent = state.metric === 'margin' ? '這兩屆至少有一屆沒有國民黨或民進黨候選人（2014年民進黨未提名），無法計算藍綠差距。可以改看國民黨或民進黨得票率。' : '這兩屆至少有一屆沒有該黨候選人，無法比較。';
+      warn.textContent = state.metric === 'margin' ? '這兩屆至少有一屆沒有國民黨或民進黨候選人' + (state.city === 'tpe' ? '（2014年民進黨未提名）' : '') + '，無法計算藍綠差距。可以改看國民黨或民進黨得票率。' : '這兩屆至少有一屆沒有該黨候選人，無法比較。';
       ['topL', 'topR'].forEach((id) => document.getElementById(id).replaceChildren());
       document.getElementById('arrNote').textContent = '';
       return;
@@ -405,7 +417,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
       const c = (t, color) => { const td = document.createElement('td'); td.textContent = t; if (color) td.style.color = color; tr.appendChild(td); return td; };
       c(elLabel(e));
       if (r) {
-        const td = c(''); const chip = document.createElement('i'); chip.className = 'chip'; chip.style.background = RAMP[r.win.party].c[3]; td.append(chip, document.createTextNode(r.win.name)); td.style.textAlign = 'left';
+        const td = c(''); const chip = document.createElement('i'); chip.className = 'chip'; chip.style.background = RAMP[r.win.party].c[3]; td.append(chip, document.createTextNode(r.win.name.split('（')[0])); td.style.textAlign = 'left';
         c(p2(r.lead)); c(r.ks == null ? '—' : p2(r.ks), 'var(--arrow-kmt)'); c(r.ds == null ? '—' : p2(r.ds), 'var(--arrow-dpp)');
       } else { c('無資料'); c(''); c(''); c(''); }
       if (e.id === state.id) tr.style.fontWeight = '700';
@@ -435,6 +447,8 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   function makeButtons() {
     [['segM', '市長'], ['segP', '總統']].forEach(([id, kind]) => {
       const seg = document.getElementById(id); seg.replaceChildren();
+      if (seg.dataset.wired) return void EL.filter((e) => e.kind === kind).forEach((e) => { const b = document.createElement('button'); b.type = 'button'; b.id = 'e' + e.id; b.dataset.id = e.id; b.textContent = String(e.year); b.title = e.cands.map((c) => c.name).join(' vs '); seg.appendChild(b); });
+      seg.dataset.wired = '1';
       EL.filter((e) => e.kind === kind).forEach((e) => {
         const b = document.createElement('button'); b.type = 'button'; b.id = 'e' + e.id; b.dataset.id = e.id; b.textContent = String(e.year);
         b.title = e.cands.map((c) => c.name).join(' vs ');
@@ -451,20 +465,36 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   document.getElementById('zout').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.6));
   document.getElementById('zreset').addEventListener('click', () => svg && svg.transition().duration(250).call(zoom.transform, d3.zoomIdentity));
 
-  Promise.all([fetch('geo.json').then((r) => r.json()), fetch('results.json').then((r) => r.json())])
-    .then(([g, res]) => {
-      GEO = g; feats = g.features; EL = res.elections; DATA = res.data;
+  function loadCity(c) {
+    if (!CACHE[c]) CACHE[c] = Promise.all([fetch(CITY[c].geo).then((r) => r.json()), fetch(CITY[c].res).then((r) => r.json())]);
+    return CACHE[c];
+  }
+  let first = true, lastW = 0;
+  function setCity(c) {
+    const cfg = CITY[c];
+    document.querySelectorAll('#segC button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === c)));
+    return loadCity(c).then(([g, res]) => {
+      state.city = c;
+      GEO = g; feats = g.features; EL = res.elections; DATA = res.data; BYID = {};
       EL.forEach((e) => { BYID[e.id] = e; });
+      if (!BYID[state.id]) state.id = 'M2026';
+      if (state.base && !BYID[state.base]) state.base = '';
+      if (!feats.some((f) => f.properties.key === state.sel)) state.sel = cfg.sel;
+      document.getElementById('h1').textContent = cfg.name + '選舉里級地圖';
+      document.getElementById('subLine').textContent = cfg.sub;
+      document.getElementById('noteLine').textContent = cfg.note;
+      try { history.replaceState(null, '', c === 'tpe' ? location.pathname + location.search : '#tc'); } catch (e) {}
       makeButtons(); syncControls();
-      build();
-      let lastW = box.clientWidth;
-      new ResizeObserver(() => { if (Math.abs(box.clientWidth - lastW) > 4) { lastW = box.clientWidth; transform = d3.zoomIdentity; build(); } }).observe(box);
-    })
-    .catch(() => {
+      transform = d3.zoomIdentity; build();
+      if (first) { first = false; lastW = box.clientWidth; new ResizeObserver(() => { if (Math.abs(box.clientWidth - lastW) > 4) { lastW = box.clientWidth; transform = d3.zoomIdentity; build(); } }).observe(box); }
+    }).catch(() => {
+      if (box.querySelector('.err')) return;
       const d = document.createElement('div'); d.className = 'err'; d.textContent = '地圖資料沒有載入。請重新整理頁面再試一次。'; box.appendChild(d);
     });
+  }
+  document.getElementById('segC').addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b || b.dataset.c === state.city) return; setCity(b.dataset.c); });
+  setCity(location.hash === '#tc' ? 'tc' : 'tpe');
 })();
 </script>
 
-</body>
 </html>
