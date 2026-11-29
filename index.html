@@ -400,16 +400,15 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   // ---------- real-world base map (OSM data; CARTO or OSM raster tiles) ----------
   const dark = () => matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light';
   function tileURL(kind, z, x, y) {
-    const sub = 'abcd'[(x + y) % 4];
     if (state.basemap === 'osm') return `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
-    const style = (dark() ? 'dark' : 'light') + (kind === 'label' ? '_only_labels' : '_nolabels');
-    return `https://${sub}.basemaps.cartocdn.com/${style}/${z}/${x}/${y}${devicePixelRatio > 1 ? '@2x' : ''}.png`;
+    const style = 'World_' + (dark() ? 'Dark' : 'Light') + '_Gray_' + (kind === 'label' ? 'Reference' : 'Base');
+    return `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/${style}/MapServer/tile/${z}/${y}/${x}`;
   }
   function tilesFor() {
     const S = proj.scale() * 2 * Math.PI * transform.k; // world size in px
     const [cx, cy] = transform.apply(proj.translate());
     const ox = cx - S / 2, oy = cy - S / 2;
-    const z = Math.max(0, Math.min(19, Math.round(Math.log2(S / 256))));
+    const z = Math.max(0, Math.min(state.basemap === 'osm' ? 19 : 16, Math.round(Math.log2(S / 256))));
     const n = 2 ** z, ts = S / n, out = [];
     const x0 = Math.max(0, Math.floor(-ox / ts)), x1 = Math.min(n - 1, Math.floor((W - ox) / ts));
     const y0 = Math.max(0, Math.floor(-oy / ts)), y1 = Math.min(n - 1, Math.floor((H - oy) / ts));
@@ -429,7 +428,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
     attr.replaceChildren();
     const a1 = document.createElement('a'); a1.href = 'https://www.openstreetmap.org/copyright'; a1.target = '_blank'; a1.rel = 'noopener'; a1.textContent = '© OpenStreetMap';
     attr.append(a1);
-    if (state.basemap === 'carto') { const a2 = document.createElement('a'); a2.href = 'https://carto.com/attributions'; a2.target = '_blank'; a2.rel = 'noopener'; a2.textContent = '© CARTO'; attr.append(document.createTextNode(' '), a2); }
+    if (state.basemap === 'carto') attr.prepend(document.createTextNode('Esri, HERE, Garmin, '));
   }
   function recOf(s, slot) {
     if (s.kind === 'unit') return natRec(slot, s.id);
@@ -705,7 +704,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
       '1997、2001年縣市長選舉，中選會只有鄉鎮市區層級的資料，這兩屆只能看到鄉鎮。2004年總統選舉中選會資料檔有幾處村里代碼錯位：台北縣五股以下15個鄉、台中市與花蓮縣卓溪鄉改用中選會選舉資料庫網站的數字；台北市內湖區東湖、石潭、湖興、湖元四里票數與里名錯位且缺安泰里，這5里2004年不顯示。',
       '村里界：每個縣市、每一屆各自採用最接近、對得最好的一版村里界（內政部國土測繪中心2014到2026年各版）。2014年以前的選舉只能用2014年的里界，當時已經廢止或合併的舊里畫不出來，例如2012年以前的嘉義市約有兩成選票、1996年的台南約一成在地圖上是空的；鄉鎮與縣市層級則直接用官方小計，不受影響。2026年4月以後新設的村里（高雄左營、鼓山等14里，新北林口等）還沒有界圖，這些新里的票不在村里圖上。有些村里在部分屆次合併申報，兩里用同一組票數上色。',
       '立委選區：勾選後，全台與縣市兩層改按現行（2024年）73個區域立委選區上色，村里層則畫出選區界線。每一屆的選區得票都由該屆村里得票依現行選區加總（選區與村里的對應取自中選會2024年區域立委選舉資料，並與維基百科的選區範圍核對過），所以早年選舉也能按今天的選區比較；村里對不上的選票（見上一段）不在加總內，1997、2001年縣市長沒有村里資料，選區看不到。',
-      '資料來源：中選會選舉資料庫各屆投開票所得票（kiang/db.cec.gov.tw 整理的 voteData），2026年縣市長為中選會各縣市「候選人在各投開票所得票數一覽表」依村里加總；村里界為內政部國土測繪中心村里界圖（kiang/taiwan_basecode 整理），鄉鎮與縣市界為 taiwan-atlas；底圖為 © OpenStreetMap 貢獻者，淺色地圖由 CARTO 提供。'
+      '資料來源：中選會選舉資料庫各屆投開票所得票（kiang/db.cec.gov.tw 整理的 voteData），2026年縣市長為中選會各縣市「候選人在各投開票所得票數一覽表」依村里加總；村里界為內政部國土測繪中心村里界圖（kiang/taiwan_basecode 整理），鄉鎮與縣市界為 taiwan-atlas；底圖為 © OpenStreetMap 貢獻者，淺色地圖由 Esri 提供（Esri, HERE, Garmin, OpenStreetMap）。'
     ].forEach((t) => { const p = document.createElement('p'); p.textContent = t; el.appendChild(p); });
   }
 
