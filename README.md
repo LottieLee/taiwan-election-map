@@ -2,7 +2,7 @@
 
 1994–2026 年全台總統（1996–2024）與縣市長選舉的地圖：先看全台各縣市，點進縣市看鄉鎮市區，再點鄉鎮看村里，每一層都可以疊上相對任何一屆的變化箭頭（藍綠差距、國民黨或民進黨得票率）。
 
-線上版：https://lottielee.github.io/taiwan-election-map/
+網站：**https://taiwanvote.com**
 
 - `index.html`：網頁本體（d3、topojson 由 cdnjs 載入）
 - `d/nat.json`：全台各縣市（2010 年以前台中、台南、高雄縣市分開）每屆得票
