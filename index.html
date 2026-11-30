@@ -674,7 +674,7 @@ h1{font-family:var(--font-display);font-weight:600;font-size:1.6rem;margin:0;tex
   function available(s) { if (!state.county) return !!NAT.res[s] && Object.keys(NAT.res[s]).length > 0; return !!elOf(CF[state.county] || { el: [] }, s); }
   function syncControls() {
     const order = NAT.slots.map((s) => s.id);
-    document.querySelectorAll('#segP button, #segL button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.id === state.slot)); b.disabled = !available(b.dataset.id); });
+    document.querySelectorAll('#segP button, #segL button, #segY button').forEach((b) => { b.setAttribute('aria-pressed', String(b.dataset.id === state.slot)); b.disabled = !available(b.dataset.id); });
     const yearOf = (s) => parseInt(s.slice(1));
     const earlier = NAT.slots.filter((s) => yearOf(s.id) < yearOf(state.slot) && available(s.id)).sort((a, b) => yearOf(b.id) - yearOf(a.id));
     if (state.base && !earlier.some((s) => s.id === state.base)) state.base = '';
